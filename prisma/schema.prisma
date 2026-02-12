@@ -1,0 +1,105 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+model PricingSettings {
+  id                 Int      @id @default(autoincrement())
+  shop               String   @unique
+  markupPercentage   Float    @default(0)
+  discountPercentage Float    @default(0)
+  updatedAt          DateTime @updatedAt
+}
+
+model UploadHistory {
+  id            Int       @id @default(autoincrement())
+  shop          String
+  fileName      String
+  pricingType   String    // "standard" | "custom"
+  pricingFormat String    // "baseprice" | "actualprice"
+  pricingLocation String  // "cadonly" | "usonly" | "bothcadus"
+  offerId       Int?
+  status        String    // "processing" | "completed" | "failed"
+  rowsTotal     Int       @default(0)
+  rowsProcessed Int       @default(0)
+  rowsFailed    Int       @default(0)
+  errorLog      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  offer         Offer?    @relation(fields: [offerId], references: [id])
+  batchJob      BatchJob?
+}
+
+model Offer {
+  id              Int                @id @default(autoincrement())
+  shop            String
+  name            String
+  pricingFormat   String             // "baseprice" | "actualprice"
+  pricingLocation String             // "cadonly" | "usonly" | "bothcadus"
+  startDate       DateTime
+  endDate         DateTime
+  status          String             // "scheduled" | "active" | "expired" | "cancelled"
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  backups         OfferPriceBackup[]
+  uploads         UploadHistory[]
+}
+
+model OfferPriceBackup {
+  id                Int    @id @default(autoincrement())
+  offerId           Int
+  variantId         String
+  sku               String
+  originalPrice     String
+  originalCompareAt String?
+  offer             Offer  @relation(fields: [offerId], references: [id])
+
+  @@unique([offerId, variantId])
+}
+
+model BatchJob {
+  id              Int           @id @default(autoincrement())
+  uploadHistoryId Int           @unique
+  shop            String
+  pricingType     String        // "standard" | "custom"
+  offerId         Int?
+  status          String        // "pending" | "processing" | "completed" | "failed"
+  totalRows       Int
+  processedRows   Int           @default(0)
+  failedRows      Int           @default(0)
+  currentBatch    Int           @default(0)
+  totalBatches    Int
+  csvData         String
+  errorLog        String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  uploadHistory   UploadHistory @relation(fields: [uploadHistoryId], references: [id])
+}
